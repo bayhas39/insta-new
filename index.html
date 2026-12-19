@@ -1251,10 +1251,33 @@
     var scheduledVideos = [];
     var currentScheduleFilter = 'all';
 
+    // ---- Persist schedules/videos so they survive a reload ----
+    function saveData() {
+        try {
+            localStorage.setItem('instaSchedulerData', JSON.stringify({ schedules: scheduledVideos, videos: uploadedVideos }));
+        } catch (e) {
+            // Browser may block storage on some file:// setups - ignore
+        }
+    }
+
+    function loadData() {
+        try {
+            var raw = localStorage.getItem('instaSchedulerData');
+            if (!raw) return;
+            var data = JSON.parse(raw);
+            if (data && Array.isArray(data.schedules)) scheduledVideos = data.schedules;
+            if (data && Array.isArray(data.videos)) uploadedVideos = data.videos;
+        } catch (e) {
+            // Ignore corrupted/unavailable storage
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         initModals();
         initToggles();
         initForms();
+        loadData();
+        renderVideosTable();
         renderSchedulesTable();
         // Flip past-due pending schedules to published automatically
         setInterval(function() {
@@ -1340,6 +1363,11 @@
             addBtn.onclick = sectionName === 'videos' ? openUploadModal : openAddModal;
         }
 
+        // Always refresh the schedules list when navigating there
+        if (sectionName === 'schedules') {
+            renderSchedulesTable();
+        }
+
         // Scroll to top
         window.scrollTo(0, 0);
     }
@@ -1368,6 +1396,15 @@
     function openAddModal() {
         const modal = document.getElementById('addModal');
         if (modal) {
+            // Prefill date (today) and time (next hour) so scheduling always has values
+            var pad = function(n) { return String(n).padStart(2, '0'); };
+            var now = new Date();
+            var next = new Date(now);
+            next.setMinutes(0, 0, 0);
+            next.setHours(next.getHours() + 1);
+            var schedDate = next.getDate() !== now.getDate() ? next : now;
+            document.getElementById('scheduleDate').value = schedDate.getFullYear() + '-' + pad(schedDate.getMonth() + 1) + '-' + pad(schedDate.getDate());
+            document.getElementById('scheduleTime').value = pad(next.getHours()) + ':' + pad(next.getMinutes());
             modal.style.display = 'flex';
         } else {
             alert('Schedule feature coming soon!');
@@ -1427,6 +1464,7 @@
                     uploadedAt: new Date().toISOString()
                 });
                 renderVideosTable();
+                saveData();
 
                 // Show the new schedule under its own status filter
                 filterSchedules(entry.status);
@@ -1490,6 +1528,7 @@
                 changed = true;
             }
         }
+        if (changed) saveData();
         return changed;
     }
 
@@ -1557,6 +1596,7 @@
     window.publishScheduleNow = function(index) {
         if (scheduledVideos[index]) {
             scheduledVideos[index].status = 'published';
+            saveData();
             renderSchedulesTable();
         }
     };
@@ -1564,6 +1604,7 @@
     window.deleteSchedule = function(index) {
         if (confirm('Delete this scheduled video?')) {
             scheduledVideos.splice(index, 1);
+            saveData();
             renderSchedulesTable();
         }
     };
@@ -1572,6 +1613,7 @@
     window.deleteVideo = function(index) {
         if (confirm('Delete this video?')) {
             uploadedVideos.splice(index, 1);
+            saveData();
             renderVideosTable();
             populateVideoDropdown();
         }
@@ -1676,6 +1718,7 @@
         };
 
         uploadedVideos.push(video);
+        saveData();
         renderVideosTable();
         populateVideoDropdown();
 
