@@ -66,7 +66,7 @@ export default function LoginPage() {
             <p className="mt-4 text-center text-sm text-gray-600">
               Or{" "}
               <Link
-                href="/dashboard"
+                href="/dashboard?demo=1"
                 className="font-medium text-indigo-600 hover:text-indigo-500"
               >
                 continue without login (demo mode)

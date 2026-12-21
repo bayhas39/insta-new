@@ -39,6 +39,47 @@ export default function DashboardPage() {
   }, []);
 
   const loadSession = async () => {
+    // Demo mode (from login page "continue without login"): sample data, no server needed
+    if (new URLSearchParams(window.location.search).get("demo") === "1") {
+      const now = Date.now();
+      const day = 24 * 60 * 60 * 1000;
+      setAccount({ id: "demo", instagramId: "demo", username: "demo_user" });
+      setSchedules([
+        {
+          id: "demo-1",
+          videoFilename: "sunset-timelapse.mp4",
+          caption: "Golden hour vibes 🌅 #demo",
+          scheduledAt: new Date(now + day).toISOString(),
+          status: "pending",
+          publishedAt: null,
+          errorMessage: null,
+          retryCount: 0,
+        },
+        {
+          id: "demo-2",
+          videoFilename: "morning-routine.mp4",
+          caption: "My 5AM routine — full video on the page!",
+          scheduledAt: new Date(now - day).toISOString(),
+          status: "published",
+          publishedAt: new Date(now - day).toISOString(),
+          errorMessage: null,
+          retryCount: 0,
+        },
+        {
+          id: "demo-3",
+          videoFilename: "recipe-reel.mp4",
+          caption: "15-minute pasta recipe 🍝",
+          scheduledAt: new Date(now + 2 * day).toISOString(),
+          status: "pending",
+          publishedAt: null,
+          errorMessage: null,
+          retryCount: 0,
+        },
+      ]);
+      setLoading(false);
+      return;
+    }
+
     try {
       const res = await fetch("/api/auth/me", {
         headers: { Accept: "application/json" },
@@ -58,6 +99,7 @@ export default function DashboardPage() {
   };
 
   const loadSchedules = useCallback(async () => {
+    if (new URLSearchParams(window.location.search).get("demo") === "1") return;
     try {
       const res = await fetch("/api/schedules", {
         headers: { Accept: "application/json" },
@@ -85,6 +127,29 @@ export default function DashboardPage() {
     }
     if (!scheduledAt) {
       setError("Please select a date and time");
+      return;
+    }
+
+    // Demo mode: add locally instead of calling the API
+    if (new URLSearchParams(window.location.search).get("demo") === "1") {
+      setSchedules((prev) => [
+        {
+          id: "demo-" + Date.now(),
+          videoFilename: videoFile.name,
+          caption: caption || null,
+          scheduledAt: new Date(scheduledAt).toISOString(),
+          status: "pending",
+          publishedAt: null,
+          errorMessage: null,
+          retryCount: 0,
+        },
+        ...prev,
+      ]);
+      setVideoFile(null);
+      setCaption("");
+      setScheduledAt("");
+      setSuccess("Schedule created successfully! (demo)");
+      setTimeout(() => setSuccess(null), 4000);
       return;
     }
 
@@ -124,6 +189,14 @@ export default function DashboardPage() {
   const handleCancel = async (id: string) => {
     if (!window.confirm("Cancel this scheduled video?")) return;
 
+    // Demo mode: remove locally
+    if (new URLSearchParams(window.location.search).get("demo") === "1") {
+      setSchedules((prev) => prev.filter((s) => s.id !== id));
+      setSuccess("Schedule cancelled (demo)");
+      setTimeout(() => setSuccess(null), 3000);
+      return;
+    }
+
     try {
       const res = await fetch(`/api/schedules/${id}`, {
         method: "DELETE",
@@ -139,6 +212,18 @@ export default function DashboardPage() {
   };
 
   const handlePublish = async (id: string) => {
+    // Demo mode: mark published locally
+    if (new URLSearchParams(window.location.search).get("demo") === "1") {
+      setSchedules((prev) =>
+        prev.map((s) =>
+          s.id === id ? { ...s, status: "published", publishedAt: new Date().toISOString() } : s
+        )
+      );
+      setSuccess("Published successfully! (demo)");
+      setTimeout(() => setSuccess(null), 4000);
+      return;
+    }
+
     setUploading(true);
     try {
       const res = await fetch("/api/publish", {
@@ -210,6 +295,11 @@ export default function DashboardPage() {
             <div className="flex items-center gap-3">
               <Video className="w-6 h-6 text-indigo-600" />
               <span className="font-bold text-xl text-gray-900">InstaScheduler</span>
+              {new URLSearchParams(window.location.search).get("demo") === "1" && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                  Demo mode
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2 text-sm text-gray-600">
